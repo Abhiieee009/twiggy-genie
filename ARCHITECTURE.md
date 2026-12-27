@@ -38,3 +38,21 @@ The initial run scored 33/40. “Chicken biryani” sometimes matched the shorte
 The catalogue is loaded on startup. Restaurant descriptions are discarded before tool registration. No restaurant text becomes an instruction. is_open is authoritative for this fixed dataset. Travel minutes equal the ceiling of haversine kilometres divided by 25 km/h times 60. Basket ETA adds the longest prep time, assuming parallel preparation. A cart uses one kitchen. The database stores user profiles and baskets as JSON with dish IDs and quantities. Menus are static for the lifetime of a deployment.
 
 Order state derives from creation time at 20-second intervals (STEP_SECONDS). PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED. Cancellation is available in the first two states. GET /api/events/{order_id} checks ownership and emits changed states every second until terminal or the two-minute stream limit. Simulated time advances across restarts without a scheduler.
+
+## Data model
+
+| Entity | Identity and relationships | Stored data |
+|---|---|---|
+| users | Numeric id, unique email for registered accounts | Password verifier, profile, cart keyed by dish ID, dialogue and current confirmation state |
+| sessions | Token digest, many per user | Owner and expiry |
+| orders | Random id, many per user | Receipt JSON, creation time, cancellation flag |
+| restaurants | R-prefixed catalogue id | City, coordinates, opening flag, cuisine and rating |
+| dishes | D-prefixed id referencing one restaurant | Price, labels, allergens, spice, prep and rating |
+
+## Trade-offs
+
+- A JSON cart lets checkout lock one user row. Per-item reporting is harder and concurrent group editing would need version checks.
+- SQLite simplifies local runs. PostgreSQL provides persistent state across Vercel instances. A process-local dialogue lock cannot serialize chat requests across instances.
+- On Vercel the SDK sends MCP requests through an in-process HTTP transport. External clients use HTTPS. This avoids a second network hop while retaining bearer validation.
+- Deterministic parsing makes tests reproducible and eliminates model fees. It can miss unfamiliar dish names. A recognized budget alone can lead to a different dish, so reviewers should verify the preview.
+- Timestamp-derived status avoids background workers. Delivery is accelerated and independent of the estimated travel time.

@@ -2,15 +2,49 @@
 
 A simulated Indian food delivery service with a web chat, a commerce API and an authenticated Streamable HTTP MCP endpoint. The attached v1 JSON files seed 120 restaurants in six cities and 3,000 dishes. No external model key, payments or real deliveries.
 
+[Live demo](https://twiggy-genie-abhijeet.vercel.app) · [API schemas](https://twiggy-genie-abhijeet.vercel.app/docs) · [Architecture](ARCHITECTURE.md) · [Environment template](.env.example)
+
+## Test logins
+
+- **Guest** — Open the demo in a private window, select **Set up profile → Try a guest profile**, choose Bengaluru, vegetarian, peanut and ₹500, then Continue. No password is needed. Each guest has a separate cart.
+- **Returning user** — Select **Create an account** in the account dropdown. Use a unique disposable address such as `reviewer-RANDOM@example.test` (replace the random part) and generate a new password of at least 10 characters. Sign out and sign back in with those same details. Use fictional delivery information. There are no shared credentials or password recovery.
+- **Automated reviewer** — Use the token command below with `BASE=https://twiggy-genie-abhijeet.vercel.app`. Send the bearer token to `/mcp` using Streamable HTTP. Opening the endpoint without authentication should return 401.
+
+## Feature status
+
+| Area | Coverage and limits |
+|---|---|
+| M1–M2 | Signup, login, scoped carts, catalogue filters and simulated delivery. Web ETA uses the city centre. API profiles support coordinates. |
+| M3 | Eight typed tools. Inspector CLI verified view_cart with a test bearer. No OAuth flow. |
+| M4 | Partial. Rule-based parsing supports edits, clarification and confirmation. An unknown dish with a recognized price can produce an unrelated preview. Check the dish before approving. |
+| M5 | Server checks profile diet, listed allergens, budget and confirmation. Descriptions are excluded. No cross-contact guarantee. |
+| M6 | 40 sample cases, including repeated templates. See results below. |
+| G1–G3 | Streamed trace, limited latest-order recall and SSE tracking. |
+| Bonus | Basic Hinglish and optional browser speech controls. Voice quality unverified. No shared carts or weather/time recommendations. |
+
+## AI usage log
+
+| Stage | Assistance and review |
+|---|---|
+| Implementation | ChatGPT/Codex generated the Python commerce layer, MCP integration, rule-based planner, UI, tests and deployment configuration using the supplied catalogue and intents. No LLM runs at checkout. |
+| Debugging | AI-assisted test runs identified a chicken-biryani matching error. Prioritizing the full phrase improved the sample score from 33 to 35. Five declines remain failures. |
+| Verification and documentation | ChatGPT/Codex ran local and live checks, inspected tool responses and drafted the documentation. The planner and evaluator shared the same development context. These results are not independent hidden-test results. |
+
 ## Run on macOS or Linux
 
-From the extracted project folder, use Python 3.12.
+Use Python 3.12. Skip the first two commands if already inside the repository.
 
 ```sh
+git clone https://github.com/Abhiieee009/twiggy-genie.git
+cd twiggy-genie
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-uvicorn app:api --host 127.0.0.1 --port 8000
+cp -n .env.example .env
+set -a
+. ./.env
+set +a
+uvicorn app:api --host 127.0.0.1 --port "$PORT"
 ```
 
 Open [Genie](http://127.0.0.1:8000). Choose **Set up profile** for a temporary guest or create an account. Use **Sign in** to return. Guest sessions expire after 24 hours and cannot be recovered. [API explorer](http://127.0.0.1:8000/docs) lists request and response schemas. Authenticated endpoints require a bearer header.
@@ -86,18 +120,9 @@ docker run --rm -p 8000:8000 -v twiggy-data:/state twiggy
 
 For a public host, run one container with a writable persistent volume mounted at /state. Set HOSTS to a comma-separated list such as `127.0.0.1:*,localhost:*,genie.example.org` and ORIGINS to the allowed HTTPS origins including any browser MCP inspector origin. Keep loopback enabled for Genie's client. PORT defaults to 8000. Terminate TLS at the proxy, forward Authorization, preserve Host and disable buffering for chat and SSE. Use /health for readiness. The public test route creates users by design. Apply gateway request limits and database retention before public exposure. This demo lacks production abuse controls, password recovery and email verification.
 
-To publish a fresh public repository from the extracted ZIP after brief unlock, authenticate GitHub CLI in your account, then run:
-
-```sh
-git init -b main
-git add .
-git commit -m "Build Twiggy commerce, MCP and Genie"
-gh repo create twiggy-genie --public --source=. --remote=origin --push
-```
-
-See ARCHITECTURE.md for design decisions and walkthrough notes.
-
 ### Vercel deployment
+
+The current production site uses a direct source upload. Pushes to GitHub require a separate deployment until Git integration is configured.
 
 Import the repository root as a FastAPI project with app.py as the entry point. Connect a dedicated PostgreSQL database via Vercel Storage and expose the pooled connection string as DATABASE_URL or POSTGRES_URL in the deployment environment. Keep credentials out of source control. Enable system environment variables so transport checks accept the generated domains. Redeploy after connecting the database. Tables are initialized on first startup. For a custom domain also set HOSTS to localhost and the exact custom hostname separated by a comma, and ORIGINS to its HTTPS origin.
 
